@@ -37,6 +37,7 @@ const (
 	screenMode screen = iota
 	screenChallenge
 	screenSummary
+	screenManual
 )
 
 // ── Message types ─────────────────────────────────────────────────────────────
@@ -66,6 +67,14 @@ type tuiModel struct {
 	width         int
 	height        int
 	ready         bool
+	// Manual screen state
+	manMode    string
+	manFilter  string
+	manTopics  []manual.Section
+	manCursor  int
+	manInput   textinput.Model
+	manVp      viewport.Model
+	prevScreen screen
 }
 
 var modeOptions = []struct {
@@ -89,6 +98,32 @@ func newModel(sb *score.ScoreBoard) tuiModel {
 	}
 }
 
+var manModes = []string{"jq", "awk", "sed", "regex"}
+
+func (m tuiModel) openManual() tuiModel {
+	m.prevScreen = m.screen
+	m.screen = screenManual
+	// default to current training mode, fallback to jq
+	if m.manMode == "" {
+		if m.mode != "" {
+			m.manMode = m.mode
+		} else {
+			m.manMode = "jq"
+		}
+	}
+	m.manFilter = ""
+	m.manInput = textinput.New()
+	m.manInput.Placeholder = "filter topics…"
+	m.manInput.Focus()
+	m.manTopics = manual.AllForMode(m.manMode)
+	m.manCursor = 0
+	if m.ready {
+		m.manVp.SetContent(m.manContent())
+		m.manVp.GotoTop()
+	}
+	return m
+}
+
 // ── Init ──────────────────────────────────────────────────────────────────────
 
 func (m tuiModel) Init() tea.Cmd {
@@ -104,10 +139,13 @@ func (m tuiModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.height = msg.Height
 		if !m.ready {
 			m.vp = viewport.New(msg.Width, m.viewportHeight())
+			m.manVp = viewport.New(contentWidth(msg.Width), m.manViewportHeight())
 			m.ready = true
 		} else {
 			m.vp.Width = msg.Width
 			m.vp.Height = m.viewportHeight()
+			m.manVp.Width = contentWidth(msg.Width)
+			m.manVp.Height = m.manViewportHeight()
 		}
 		if m.screen == screenChallenge {
 			m.vp.SetContent(m.challengeContent())
@@ -118,6 +156,14 @@ func (m tuiModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleResult(msg)
 
 	case tea.KeyMsg:
+		// 'm' opens/closes manual from any screen
+		if msg.Type == tea.KeyRunes && string(msg.Runes) == "m" {
+			if m.screen == screenManual {
+				m.screen = m.prevScreen
+				return m, nil
+			}
+			return m.openManual(), nil
+		}
 		switch m.screen {
 		case screenMode:
 			return m.updateModeSelect(msg)
@@ -127,6 +173,8 @@ func (m tuiModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if msg.String() == "q" || msg.String() == "ctrl+c" {
 				return m, tea.Quit
 			}
+		case screenManual:
+			return m.updateManual(msg)
 		}
 	}
 	return m, nil
@@ -134,6 +182,34 @@ func (m tuiModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m tuiModel) viewportHeight() int {
 	h := m.height - 6 // header + blank + input + statusline + 2 padding
+	if h < 5 {
+		h = 5
+	}
+	return h
+}
+
+func listWidth(total int) int {
+	lw := total * 30 / 100
+	if lw < 20 {
+		lw = 20
+	}
+	if lw > 40 {
+		lw = 40
+	}
+	return lw
+}
+
+func contentWidth(total int) int {
+	lw := listWidth(total)
+	w := total - lw - 1
+	if w < 10 {
+		w = 10
+	}
+	return w
+}
+
+func (m tuiModel) manViewportHeight() int {
+	h := m.height - 5 // header + filter row + status line + 2 padding
 	if h < 5 {
 		h = 5
 	}
@@ -310,6 +386,99 @@ func (m tuiModel) advanceChallenge() (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+func (m tuiModel) updateManual(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	// Lazy-initialize manInput if openManual() was not called (e.g. in tests).
+	if !m.manInput.Focused() {
+		m.manInput = textinput.New()
+		m.manInput.Placeholder = "filter topics…"
+		m.manInput.Focus()
+	}
+	switch msg.String() {
+	case "ctrl+c":
+		return m, tea.Quit
+	case "esc":
+		m.screen = m.prevScreen
+		return m, nil
+	case "up", "k":
+		if m.manCursor > 0 {
+			m.manCursor--
+			m.manVp.SetContent(m.manContent())
+			m.manVp.GotoTop()
+		}
+		return m, nil
+	case "down", "j":
+		if m.manCursor < len(m.manTopics)-1 {
+			m.manCursor++
+			m.manVp.SetContent(m.manContent())
+			m.manVp.GotoTop()
+		}
+		return m, nil
+	case "tab":
+		m.manMode = nextManMode(m.manMode, 1)
+		m.manFilter = ""
+		m.manInput.SetValue("")
+		m.manTopics = manual.AllForMode(m.manMode)
+		m.manCursor = 0
+		m.manVp.SetContent(m.manContent())
+		m.manVp.GotoTop()
+		return m, nil
+	case "shift+tab":
+		m.manMode = nextManMode(m.manMode, -1)
+		m.manFilter = ""
+		m.manInput.SetValue("")
+		m.manTopics = manual.AllForMode(m.manMode)
+		m.manCursor = 0
+		m.manVp.SetContent(m.manContent())
+		m.manVp.GotoTop()
+		return m, nil
+	case "pgup", "ctrl+u":
+		m.manVp.LineUp(m.manVp.Height / 2)
+		return m, nil
+	case "pgdown", "ctrl+d":
+		m.manVp.LineDown(m.manVp.Height / 2)
+		return m, nil
+	}
+
+	// route everything else to the filter input
+	var cmd tea.Cmd
+	m.manInput, cmd = m.manInput.Update(msg)
+	newFilter := m.manInput.Value()
+	if newFilter != m.manFilter {
+		m.manFilter = newFilter
+		if m.manFilter == "" {
+			m.manTopics = manual.AllForMode(m.manMode)
+		} else {
+			m.manTopics = manual.Search(m.manMode, m.manFilter)
+		}
+		m.manCursor = 0
+		m.manVp.SetContent(m.manContent())
+		m.manVp.GotoTop()
+	}
+	return m, cmd
+}
+
+func nextManMode(current string, delta int) string {
+	for i, mode := range manModes {
+		if mode == current {
+			next := (i + delta + len(manModes)) % len(manModes)
+			return manModes[next]
+		}
+	}
+	return manModes[0]
+}
+
+func (m tuiModel) manContent() string {
+	if len(m.manTopics) == 0 {
+		return tuiHintStyle.Render(" No topics found.")
+	}
+	s := m.manTopics[m.manCursor]
+	var b strings.Builder
+	b.WriteString("\n")
+	b.WriteString(tuiTitleStyle.Render(" ━━━ "+s.Title+" ━━━") + "\n\n")
+	b.WriteString(tuiCodeStyle.Render(s.Content) + "\n")
+	return b.String()
+}
+
 // ── View ──────────────────────────────────────────────────────────────────────
 
 func (m tuiModel) View() string {
@@ -323,6 +492,8 @@ func (m tuiModel) View() string {
 		return m.viewChallenge()
 	case screenSummary:
 		return m.viewSummary()
+	case screenManual:
+		return m.viewManual()
 	}
 	return ""
 }
@@ -419,6 +590,66 @@ func (m tuiModel) viewSummary() string {
 	}
 	b.WriteString("\n" + tuiDimStyle.Render("  Press q to quit"))
 	return b.String()
+}
+
+func (m tuiModel) viewManual() string {
+	lw := listWidth(m.width)
+
+	// Header: mode tabs + filter input
+	var header strings.Builder
+	header.WriteString(" ")
+	for _, mode := range manModes {
+		if mode == m.manMode {
+			header.WriteString(tuiSelectedStyle.Render("["+mode+"]") + " ")
+		} else {
+			header.WriteString(tuiDimStyle.Render(" "+mode+" ") + " ")
+		}
+	}
+	header.WriteString("  " + m.manInput.View())
+
+	// Topic list pane (scrolls with cursor)
+	visibleStart := 0
+	if m.manCursor >= m.manViewportHeight() {
+		visibleStart = m.manCursor - m.manViewportHeight() + 1
+	}
+	var listPane strings.Builder
+	for i := visibleStart; i < len(m.manTopics) && i < visibleStart+m.manViewportHeight(); i++ {
+		title := m.manTopics[i].Title
+		if len(title) > lw-4 {
+			title = title[:lw-4] + "…"
+		}
+		if i == m.manCursor {
+			listPane.WriteString(tuiSelectedStyle.Render(" ▶ "+title) + "\n")
+		} else {
+			listPane.WriteString("   " + title + "\n")
+		}
+	}
+
+	// Merge list and content side by side
+	listLines := strings.Split(strings.TrimRight(listPane.String(), "\n"), "\n")
+	contentLines := strings.Split(m.manVp.View(), "\n")
+	maxLines := len(listLines)
+	if len(contentLines) > maxLines {
+		maxLines = len(contentLines)
+	}
+
+	divider := tuiDimStyle.Render("│")
+	var body strings.Builder
+	for i := 0; i < maxLines; i++ {
+		left := ""
+		if i < len(listLines) {
+			left = listLines[i]
+		}
+		right := ""
+		if i < len(contentLines) {
+			right = contentLines[i]
+		}
+		left = lipgloss.NewStyle().Width(lw).Render(left)
+		body.WriteString(left + divider + right + "\n")
+	}
+
+	statusLine := tuiDimStyle.Render("  ↑/↓ topic   tab mode   type to filter   ctrl+u/d pgup/dn scroll   esc back")
+	return tuiHeaderStyle.Render(header.String()) + "\n" + body.String() + statusLine
 }
 
 // ── Manual helpers ────────────────────────────────────────────────────────────
