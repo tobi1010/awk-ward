@@ -1,4 +1,4 @@
-module github.com/tobi1010/terminal-quiz
+module github.com/tobi1010/text-tool-quiz
 
 go 1.24.4
 

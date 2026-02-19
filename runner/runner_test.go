@@ -3,7 +3,7 @@ package runner
 import (
 	"testing"
 
-	"github.com/tobi1010/terminal-quiz/challenges"
+	"github.com/tobi1010/text-tool-quiz/challenges"
 )
 
 func TestCheckJq(t *testing.T) {

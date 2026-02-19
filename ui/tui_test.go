@@ -5,9 +5,9 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/tobi1010/terminal-quiz/challenges"
-	"github.com/tobi1010/terminal-quiz/runner"
-	"github.com/tobi1010/terminal-quiz/score"
+	"github.com/tobi1010/text-tool-quiz/challenges"
+	"github.com/tobi1010/text-tool-quiz/runner"
+	"github.com/tobi1010/text-tool-quiz/score"
 )
 
 func newTestScoreboard() *score.ScoreBoard {

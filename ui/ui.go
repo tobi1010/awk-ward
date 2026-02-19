@@ -10,10 +10,10 @@ import (
 	"github.com/chzyer/readline"
 	"github.com/fatih/color"
 
-	"github.com/tobi1010/terminal-quiz/challenges"
-	"github.com/tobi1010/terminal-quiz/manual"
-	"github.com/tobi1010/terminal-quiz/runner"
-	"github.com/tobi1010/terminal-quiz/score"
+	"github.com/tobi1010/text-tool-quiz/challenges"
+	"github.com/tobi1010/text-tool-quiz/manual"
+	"github.com/tobi1010/text-tool-quiz/runner"
+	"github.com/tobi1010/text-tool-quiz/score"
 )
 
 var (
