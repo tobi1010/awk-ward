@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 )
 
-const dirName = ".jq-trainer"
+const dirName = ".terminal-quiz"
 const fileName = "scores.json"
 
 // Stats tracks progress for a single challenge.

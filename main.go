@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/tobi1010/jq-trainer/challenges"
-	"github.com/tobi1010/jq-trainer/runner"
-	"github.com/tobi1010/jq-trainer/score"
-	"github.com/tobi1010/jq-trainer/ui"
+	"github.com/tobi1010/terminal-quiz/challenges"
+	"github.com/tobi1010/terminal-quiz/runner"
+	"github.com/tobi1010/terminal-quiz/score"
+	"github.com/tobi1010/terminal-quiz/ui"
 )
 
 func main() {
@@ -74,7 +74,7 @@ func main() {
 		return
 	}
 
-	fmt.Printf("🔧 jq-trainer [%s mode] — Practice your %s skills!\n", *mode, *mode)
+	fmt.Printf("🔧 terminal-quiz [%s mode] — Practice your %s skills!\n", *mode, *mode)
 	fmt.Printf("   %d challenges loaded. Type your answer at the prompt.\n", len(challengeList))
 
 	ui.RunInteractive(*mode, challengeList, sb)

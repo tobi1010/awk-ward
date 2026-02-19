@@ -1,4 +1,4 @@
-module github.com/tobi1010/jq-trainer
+module github.com/tobi1010/terminal-quiz
 
 go 1.24.4
 

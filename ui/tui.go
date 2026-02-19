@@ -9,10 +9,10 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/tobi1010/jq-trainer/challenges"
-	"github.com/tobi1010/jq-trainer/manual"
-	"github.com/tobi1010/jq-trainer/runner"
-	"github.com/tobi1010/jq-trainer/score"
+	"github.com/tobi1010/terminal-quiz/challenges"
+	"github.com/tobi1010/terminal-quiz/manual"
+	"github.com/tobi1010/terminal-quiz/runner"
+	"github.com/tobi1010/terminal-quiz/score"
 )
 
 // ── Styles ────────────────────────────────────────────────────────────────────
@@ -330,7 +330,7 @@ func (m tuiModel) View() string {
 func (m tuiModel) viewModeSelect() string {
 	var b strings.Builder
 	b.WriteString("\n")
-	b.WriteString(tuiTitleStyle.Render("  jq-trainer") + "\n\n")
+	b.WriteString(tuiTitleStyle.Render("  terminal-quiz") + "\n\n")
 	b.WriteString("  Select a training mode:\n\n")
 	for i, opt := range modeOptions {
 		if i == m.cursor {
