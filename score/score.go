@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 )
 
-const dirName = ".text-tool-quiz"
+const dirName = ".awk-ward"
 const fileName = "scores.json"
 
 // Stats tracks progress for a single challenge.

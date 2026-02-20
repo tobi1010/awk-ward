@@ -5,10 +5,10 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/tobi1010/text-tool-quiz/challenges"
-	"github.com/tobi1010/text-tool-quiz/manual"
-	"github.com/tobi1010/text-tool-quiz/runner"
-	"github.com/tobi1010/text-tool-quiz/score"
+	"github.com/tobi1010/awk-ward/challenges"
+	"github.com/tobi1010/awk-ward/manual"
+	"github.com/tobi1010/awk-ward/runner"
+	"github.com/tobi1010/awk-ward/score"
 )
 
 func newTestScoreboard() *score.ScoreBoard {

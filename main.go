@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/tobi1010/text-tool-quiz/challenges"
-	"github.com/tobi1010/text-tool-quiz/runner"
-	"github.com/tobi1010/text-tool-quiz/score"
-	"github.com/tobi1010/text-tool-quiz/ui"
+	"github.com/tobi1010/awk-ward/challenges"
+	"github.com/tobi1010/awk-ward/runner"
+	"github.com/tobi1010/awk-ward/score"
+	"github.com/tobi1010/awk-ward/ui"
 )
 
 func main() {
@@ -85,7 +85,7 @@ func main() {
 		return
 	}
 
-	fmt.Printf("🔧 text-tool-quiz [%s mode] — Practice your %s skills!\n", *mode, *mode)
+	fmt.Printf("🔧 awk-ward [%s mode] — Practice your %s skills!\n", *mode, *mode)
 	fmt.Printf("   %d challenges loaded. Type your answer at the prompt.\n", len(challengeList))
 
 	ui.RunInteractive(*mode, challengeList, sb)

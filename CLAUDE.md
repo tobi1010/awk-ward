@@ -4,13 +4,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-text-tool-quiz is an interactive CLI tool for learning text processing commands: jq, awk, regex (grep -E), and sed. It presents challenges of increasing difficulty, executes user answers against real tools, and tracks progress.
+awk-ward is an interactive CLI tool for learning text processing commands: jq, awk, regex (grep -E), and sed. It presents challenges of increasing difficulty, executes user answers against real tools, and tracks progress.
 
 ## Build & Test Commands
 
 ```bash
 # Build
-go build -o text-tool-quiz main.go
+go build -o awk-ward main.go
 
 # Run tests
 go test ./...
@@ -21,10 +21,10 @@ go test ./score/
 go test ./challenges/
 
 # Run the app
-./text-tool-quiz                          # default: jq mode
-./text-tool-quiz -mode awk -level hard    # specific mode/difficulty
-./text-tool-quiz -list                    # list challenges
-./text-tool-quiz -reset                   # reset progress
+./awk-ward                          # default: jq mode
+./awk-ward -mode awk -level hard    # specific mode/difficulty
+./awk-ward -list                    # list challenges
+./awk-ward -reset                   # reset progress
 ```
 
 Requires Go 1.24+ and system tools: `jq`, `awk`, `grep`, `sed`.
@@ -35,7 +35,7 @@ Requires Go 1.24+ and system tools: `jq`, `awk`, `grep`, `sed`.
 main.go          → Entry point, flag parsing, tool validation, challenge filtering
 challenges/      → Challenge definitions (one file per mode: awk.go, regex.go, sed.go, challenges.go for jq)
 runner/          → Executes user answers via subprocess (jq/awk/grep/sed), compares normalized output
-score/           → Persists progress to ~/.text-tool-quiz/scores.json
+score/           → Persists progress to ~/.awk-ward/scores.json
 manual/          → Built-in reference docs searchable by keyword and mode
 ui/              → Interactive readline loop with colored output, hint/skip/solution/manual commands
 ```

@@ -9,10 +9,10 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/tobi1010/text-tool-quiz/challenges"
-	"github.com/tobi1010/text-tool-quiz/manual"
-	"github.com/tobi1010/text-tool-quiz/runner"
-	"github.com/tobi1010/text-tool-quiz/score"
+	"github.com/tobi1010/awk-ward/challenges"
+	"github.com/tobi1010/awk-ward/manual"
+	"github.com/tobi1010/awk-ward/runner"
+	"github.com/tobi1010/awk-ward/score"
 )
 
 // ── Styles ────────────────────────────────────────────────────────────────────
@@ -501,7 +501,7 @@ func (m tuiModel) View() string {
 func (m tuiModel) viewModeSelect() string {
 	var b strings.Builder
 	b.WriteString("\n")
-	b.WriteString(tuiTitleStyle.Render("  text-tool-quiz") + "\n\n")
+	b.WriteString(tuiTitleStyle.Render("  awk-ward") + "\n\n")
 	b.WriteString("  Select a training mode:\n\n")
 	for i, opt := range modeOptions {
 		if i == m.cursor {

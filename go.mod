@@ -1,4 +1,4 @@
-module github.com/tobi1010/text-tool-quiz
+module github.com/tobi1010/awk-ward
 
 go 1.24.4
 
