@@ -833,3 +833,14 @@ func ListTopics(mode string) []string {
 	}
 	return topics
 }
+
+// AllForMode returns all sections for the given mode (unfiltered).
+func AllForMode(mode string) []Section {
+	var result []Section
+	for _, s := range sections {
+		if s.Mode == mode || s.Mode == "" {
+			result = append(result, s)
+		}
+	}
+	return result
+}

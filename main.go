@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/tobi1010/jq-trainer/challenges"
-	"github.com/tobi1010/jq-trainer/runner"
-	"github.com/tobi1010/jq-trainer/score"
-	"github.com/tobi1010/jq-trainer/ui"
+	"github.com/tobi1010/text-tool-quiz/challenges"
+	"github.com/tobi1010/text-tool-quiz/runner"
+	"github.com/tobi1010/text-tool-quiz/score"
+	"github.com/tobi1010/text-tool-quiz/ui"
 )
 
 func main() {
@@ -16,7 +16,33 @@ func main() {
 	level := flag.String("level", "", "Filter by difficulty: easy, medium, hard")
 	list := flag.Bool("list", false, "List all challenges and completion status")
 	reset := flag.Bool("reset", false, "Reset all progress")
+	tui := flag.Bool("tui", false, "Use Bubble Tea TUI (full-screen)")
 	flag.Parse()
+
+	if *reset {
+		if err := score.Reset(); err != nil && !os.IsNotExist(err) {
+			fmt.Fprintf(os.Stderr, "Error resetting progress: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Println("Progress reset.")
+		return
+	}
+
+	sb, err := score.Load()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error loading scores: %v\n", err)
+		os.Exit(1)
+	}
+
+	if *tui {
+		if err := ui.RunTUI(sb); err != nil {
+			fmt.Fprintf(os.Stderr, "TUI error: %v\n", err)
+			os.Exit(1)
+		}
+		return
+	}
+
+	// ── Existing readline path ───────────────────────────────────────────────
 
 	modeExplicit := false
 	flag.Visit(func(f *flag.Flag) {
@@ -44,21 +70,6 @@ func main() {
 		os.Exit(1)
 	}
 
-	if *reset {
-		if err := score.Reset(); err != nil && !os.IsNotExist(err) {
-			fmt.Fprintf(os.Stderr, "Error resetting progress: %v\n", err)
-			os.Exit(1)
-		}
-		fmt.Println("Progress reset.")
-		return
-	}
-
-	sb, err := score.Load()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error loading scores: %v\n", err)
-		os.Exit(1)
-	}
-
 	challengeList := challenges.ByMode(*mode)
 	if *level != "" {
 		d := challenges.Difficulty(*level)
@@ -74,7 +85,7 @@ func main() {
 		return
 	}
 
-	fmt.Printf("🔧 jq-trainer [%s mode] — Practice your %s skills!\n", *mode, *mode)
+	fmt.Printf("🔧 text-tool-quiz [%s mode] — Practice your %s skills!\n", *mode, *mode)
 	fmt.Printf("   %d challenges loaded. Type your answer at the prompt.\n", len(challengeList))
 
 	ui.RunInteractive(*mode, challengeList, sb)

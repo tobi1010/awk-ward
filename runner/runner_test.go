@@ -3,7 +3,7 @@ package runner
 import (
 	"testing"
 
-	"github.com/tobi1010/jq-trainer/challenges"
+	"github.com/tobi1010/text-tool-quiz/challenges"
 )
 
 func TestCheckJq(t *testing.T) {
@@ -52,7 +52,7 @@ func TestRunInvalidJSON(t *testing.T) {
 }
 
 func TestCompareMatch(t *testing.T) {
-	match, userRes, expectedRes := Compare(".name", ".name", `{"name":"Alice"}`)
+	match, userRes, expectedRes := Compare("jq", ".name", ".name", `{"name":"Alice"}`)
 	if !match {
 		t.Errorf("expected match, user=%q expected=%q", userRes.Output, expectedRes.Output)
 	}
@@ -60,21 +60,21 @@ func TestCompareMatch(t *testing.T) {
 
 func TestCompareDifferentFilterssSameOutput(t *testing.T) {
 	// Both filters produce the same output
-	match, _, _ := Compare(`.name`, `.["name"]`, `{"name":"Alice"}`)
+	match, _, _ := Compare("jq", `.name`, `.["name"]`, `{"name":"Alice"}`)
 	if !match {
 		t.Error("expected match for equivalent filters .name and .[\"name\"]")
 	}
 }
 
 func TestCompareMismatch(t *testing.T) {
-	match, _, _ := Compare(".name", ".age", `{"name":"Alice","age":30}`)
+	match, _, _ := Compare("jq", ".name", ".age", `{"name":"Alice","age":30}`)
 	if match {
 		t.Error("expected mismatch for .name vs .age")
 	}
 }
 
 func TestCompareUserError(t *testing.T) {
-	match, userRes, _ := Compare("invalid[[[", ".name", `{"name":"Alice"}`)
+	match, userRes, _ := Compare("jq", "invalid[[[", ".name", `{"name":"Alice"}`)
 	if match {
 		t.Error("expected no match when user filter has error")
 	}
@@ -103,11 +103,12 @@ func TestNormalize(t *testing.T) {
 }
 
 // TestAllChallengeExpectedFilters verifies that every challenge's expected
-// filter runs successfully against its input JSON.
+// filter runs successfully against its input using the correct runner for its mode.
 func TestAllChallengeExpectedFilters(t *testing.T) {
 	for _, c := range challenges.All {
 		t.Run(c.ID+"_"+c.Title, func(t *testing.T) {
-			result := Run(c.Expected, c.Input)
+			runFn := runForMode(c.Mode)
+			result := runFn(c.Expected, c.Input)
 			if result.Err != nil {
 				t.Errorf("challenge %s (%s): expected filter %q failed on input %q\n  stderr: %s\n  error: %v",
 					c.ID, c.Title, c.Expected, c.Input, result.Stderr, result.Err)

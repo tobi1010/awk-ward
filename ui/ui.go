@@ -10,10 +10,10 @@ import (
 	"github.com/chzyer/readline"
 	"github.com/fatih/color"
 
-	"github.com/tobi1010/jq-trainer/challenges"
-	"github.com/tobi1010/jq-trainer/manual"
-	"github.com/tobi1010/jq-trainer/runner"
-	"github.com/tobi1010/jq-trainer/score"
+	"github.com/tobi1010/text-tool-quiz/challenges"
+	"github.com/tobi1010/text-tool-quiz/manual"
+	"github.com/tobi1010/text-tool-quiz/runner"
+	"github.com/tobi1010/text-tool-quiz/score"
 )
 
 var (
