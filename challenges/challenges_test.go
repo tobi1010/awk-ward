@@ -110,7 +110,7 @@ func TestFindByIDNotFound(t *testing.T) {
 
 func TestChallengeCountsByMode(t *testing.T) {
 	expected := map[string]int{
-		"jq":    18,
+		"jq":    30,
 		"awk":   30,
 		"sed":   30,
 		"regex": 30,
@@ -121,7 +121,7 @@ func TestChallengeCountsByMode(t *testing.T) {
 			t.Errorf("mode %s: expected %d challenges, got %d", mode, want, got)
 		}
 	}
-	totalExpected := 18 + 30 + 30 + 30
+	totalExpected := 30 + 30 + 30 + 30
 	if len(All) != totalExpected {
 		t.Errorf("expected %d total challenges, got %d", totalExpected, len(All))
 	}

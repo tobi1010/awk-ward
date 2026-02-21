@@ -35,6 +35,7 @@ type screen int
 
 const (
 	screenMode screen = iota
+	screenDifficulty
 	screenChallenge
 	screenSummary
 	screenManual
@@ -63,10 +64,13 @@ type tuiModel struct {
 	feedback      string
 	showHint      bool
 	showSolution  bool
-	manResult     string
 	width         int
 	height        int
 	ready         bool
+	// Difficulty selection
+	difficulty      string
+	diffCursor      int
+	awaitingConfirm bool
 	// Manual screen state
 	manMode    string
 	manFilter  string
@@ -81,10 +85,21 @@ var modeOptions = []struct {
 	key  string
 	desc string
 }{
-	{"jq", "JSON processor"},
 	{"awk", "Text processing"},
+	{"jq", "JSON processor"},
 	{"sed", "Stream editor"},
 	{"regex", "Regular expressions"},
+}
+
+var difficultyOptions = []struct {
+	key  string
+	desc string
+}{
+	{"easy", "Beginner challenges"},
+	{"medium", "Intermediate challenges"},
+	{"hard", "Advanced challenges"},
+	{"all", "All difficulties mixed"},
+	{"incremental", "Easy → medium → hard progression"},
 }
 
 func newModel(sb *score.ScoreBoard) tuiModel {
@@ -156,8 +171,8 @@ func (m tuiModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleResult(msg)
 
 	case tea.KeyMsg:
-		// 'm' opens/closes manual from any screen
-		if msg.Type == tea.KeyRunes && string(msg.Runes) == "m" {
+		// ctrl+o opens/closes manual from any screen
+		if msg.String() == "ctrl+o" {
 			if m.screen == screenManual {
 				m.screen = m.prevScreen
 				return m, nil
@@ -167,6 +182,8 @@ func (m tuiModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		switch m.screen {
 		case screenMode:
 			return m.updateModeSelect(msg)
+		case screenDifficulty:
+			return m.updateDifficultySelect(msg)
 		case screenChallenge:
 			return m.updateChallenge(msg)
 		case screenSummary:
@@ -239,7 +256,38 @@ func (m tuiModel) updateModeSelect(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		m.mode = selectedMode
 		m.modeErr = ""
-		m.challengeList = challenges.ByMode(m.mode)
+		m.diffCursor = 0
+		m.screen = screenDifficulty
+	}
+	return m, nil
+}
+
+// updateDifficultySelect handles key events on the difficulty selection screen.
+func (m tuiModel) updateDifficultySelect(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch msg.String() {
+	case "ctrl+c":
+		return m, tea.Quit
+	case "q", "esc":
+		m.screen = screenMode
+		return m, nil
+	case "up", "k":
+		if m.diffCursor > 0 {
+			m.diffCursor--
+		}
+	case "down", "j":
+		if m.diffCursor < len(difficultyOptions)-1 {
+			m.diffCursor++
+		}
+	case "enter", " ":
+		m.difficulty = difficultyOptions[m.diffCursor].key
+		switch m.difficulty {
+		case "all":
+			m.challengeList = challenges.ByMode(m.mode)
+		case "incremental":
+			m.challengeList = challenges.Incremental(m.mode)
+		default:
+			m.challengeList = challenges.Filter(m.mode, challenges.Difficulty(m.difficulty))
+		}
 
 		// resume from first unsolved challenge
 		m.currentIdx = len(m.challengeList) // default: all solved
@@ -259,7 +307,6 @@ func (m tuiModel) updateModeSelect(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.feedback = ""
 		m.showHint = false
 		m.showSolution = false
-		m.manResult = ""
 		m.screen = screenChallenge
 
 		if m.ready {
@@ -272,9 +319,44 @@ func (m tuiModel) updateModeSelect(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 // updateChallenge handles key events on the challenge screen.
 func (m tuiModel) updateChallenge(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	if m.awaitingConfirm {
+		switch msg.String() {
+		case "ctrl+c", "ctrl+q":
+			return m, tea.Quit
+		case "enter", "ctrl+n":
+			m.awaitingConfirm = false
+			m.input.SetValue("")
+			return m.advanceChallenge()
+		}
+		// ignore all other keys while awaiting confirm
+		return m, nil
+	}
+
 	switch msg.String() {
-	case "ctrl+c":
+	case "ctrl+c", "ctrl+q":
 		return m, tea.Quit
+
+	case "ctrl+n":
+		m.input.SetValue("")
+		return m.advanceChallenge()
+
+	case "ctrl+r":
+		c := m.challengeList[m.currentIdx]
+		m.sb.RecordHint(c.ID)
+		m.showHint = true
+		m.input.SetValue("")
+		m.vp.SetContent(m.challengeContent())
+		m.vp.GotoTop()
+		return m, nil
+
+	case "ctrl+x":
+		c := m.challengeList[m.currentIdx]
+		m.sb.RecordHint(c.ID)
+		m.showSolution = true
+		m.input.SetValue("")
+		m.vp.SetContent(m.challengeContent())
+		m.vp.GotoTop()
+		return m, nil
 
 	case "pgup", "pgdown":
 		var cmd tea.Cmd
@@ -289,48 +371,6 @@ func (m tuiModel) updateChallenge(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.feedback = ""
 		m.showHint = false
 		m.showSolution = false
-		m.manResult = ""
-
-		switch input {
-		case "quit", "q":
-			return m, tea.Quit
-		case "skip", "next":
-			m.input.SetValue("")
-			return m.advanceChallenge()
-		case "hint":
-			c := m.challengeList[m.currentIdx]
-			m.sb.RecordHint(c.ID)
-			m.showHint = true
-			m.input.SetValue("")
-			m.vp.SetContent(m.challengeContent())
-			m.vp.GotoTop()
-			return m, nil
-		case "solution", "solve":
-			c := m.challengeList[m.currentIdx]
-			m.sb.RecordHint(c.ID)
-			m.showSolution = true
-			m.input.SetValue("")
-			m.vp.SetContent(m.challengeContent())
-			m.vp.GotoTop()
-			return m, nil
-		case "man":
-			m.manResult = manTopicsStr(m.mode)
-			m.input.SetValue("")
-			m.vp.SetContent(m.challengeContent())
-			m.vp.GotoTop()
-			return m, nil
-		}
-
-		if strings.HasPrefix(input, "man ") {
-			keyword := strings.TrimSpace(input[4:])
-			m.manResult = manSearchStr(m.mode, keyword)
-			m.input.SetValue("")
-			m.vp.SetContent(m.challengeContent())
-			m.vp.GotoTop()
-			return m, nil
-		}
-
-		// Run the comparison as an async command so it doesn't block the event loop.
 		c := m.challengeList[m.currentIdx]
 		m.input.SetValue("")
 		return m, func() tea.Msg {
@@ -351,8 +391,9 @@ func (m tuiModel) handleResult(msg runResultMsg) (tea.Model, tea.Cmd) {
 
 	if msg.match {
 		m.feedback = "correct"
+		m.awaitingConfirm = true
 		m.vp.SetContent(m.challengeContent())
-		return m.advanceChallenge()
+		return m, nil
 	}
 
 	if msg.userRes.Err != nil {
@@ -372,7 +413,6 @@ func (m tuiModel) advanceChallenge() (tea.Model, tea.Cmd) {
 	m.feedback = ""
 	m.showHint = false
 	m.showSolution = false
-	m.manResult = ""
 	m.input.SetValue("")
 
 	if m.currentIdx >= len(m.challengeList) {
@@ -399,14 +439,14 @@ func (m tuiModel) updateManual(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "esc":
 		m.screen = m.prevScreen
 		return m, nil
-	case "up", "k":
+	case "k":
 		if m.manCursor > 0 {
 			m.manCursor--
 			m.manVp.SetContent(m.manContent())
 			m.manVp.GotoTop()
 		}
 		return m, nil
-	case "down", "j":
+	case "j":
 		if m.manCursor < len(m.manTopics)-1 {
 			m.manCursor++
 			m.manVp.SetContent(m.manContent())
@@ -431,10 +471,10 @@ func (m tuiModel) updateManual(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.manVp.SetContent(m.manContent())
 		m.manVp.GotoTop()
 		return m, nil
-	case "pgup", "ctrl+u":
+	case "up", "pgup", "ctrl+u":
 		m.manVp.LineUp(m.manVp.Height / 2)
 		return m, nil
-	case "pgdown", "ctrl+d":
+	case "down", "pgdown", "ctrl+d":
 		m.manVp.LineDown(m.manVp.Height / 2)
 		return m, nil
 	}
@@ -488,6 +528,8 @@ func (m tuiModel) View() string {
 	switch m.screen {
 	case screenMode:
 		return m.viewModeSelect()
+	case screenDifficulty:
+		return m.viewDifficultySelect()
 	case screenChallenge:
 		return m.viewChallenge()
 	case screenSummary:
@@ -513,13 +555,34 @@ func (m tuiModel) viewModeSelect() string {
 	if m.modeErr != "" {
 		b.WriteString("\n" + tuiErrorStyle.Render("  "+m.modeErr) + "\n")
 	}
-	b.WriteString("\n" + tuiDimStyle.Render("  ↑/↓  navigate   enter  select   q  quit"))
+	b.WriteString("\n" + tuiDimStyle.Render("  ↑/↓  navigate   enter  select   ctrl+o  manual   q  quit"))
+	return b.String()
+}
+
+func (m tuiModel) viewDifficultySelect() string {
+	var b strings.Builder
+	b.WriteString("\n")
+	b.WriteString(tuiTitleStyle.Render("  awk-ward") + "\n\n")
+	b.WriteString(fmt.Sprintf("  Select difficulty for %s:\n\n", m.mode))
+	for i, opt := range difficultyOptions {
+		if i == m.diffCursor {
+			b.WriteString(tuiSelectedStyle.Render("  ▶ "+opt.key) + "   " + opt.desc + "\n")
+		} else {
+			b.WriteString("    " + opt.key + "   " + opt.desc + "\n")
+		}
+	}
+	b.WriteString("\n" + tuiDimStyle.Render("  j/k  navigate   enter  select   q  back"))
 	return b.String()
 }
 
 func (m tuiModel) viewChallenge() string {
 	header := tuiHeaderStyle.Render(m.challengeHeader())
-	statusLine := tuiDimStyle.Render("  hint · skip · solution · man <kw> · quit   pgup/pgdn scroll")
+	var statusLine string
+	if m.awaitingConfirm {
+		statusLine = tuiDimStyle.Render("  enter  next challenge   ctrl+o  manual")
+	} else {
+		statusLine = tuiDimStyle.Render("  ctrl+r hint  ctrl+n skip  ctrl+x solution  ctrl+o manual  ctrl+q quit  pgup/dn scroll")
+	}
 	return header + "\n" + m.vp.View() + "\n" + m.input.View() + "\n" + statusLine
 }
 
@@ -540,6 +603,14 @@ func (m tuiModel) challengeContent() string {
 	var b strings.Builder
 
 	b.WriteString("\n")
+	// Level-up banner for incremental mode when difficulty tier changes
+	if m.difficulty == "incremental" && m.currentIdx > 0 {
+		prevDiff := m.challengeList[m.currentIdx-1].Difficulty
+		if prevDiff != c.Difficulty {
+			tier := strings.ToUpper(string(c.Difficulty[:1])) + string(c.Difficulty[1:])
+			b.WriteString(tuiHeaderStyle.Render(" ━━━ Level Up: "+tier+" ━━━") + "\n\n")
+		}
+	}
 	b.WriteString(tuiTitleStyle.Render(" "+c.Title) + "\n")
 	b.WriteString(" " + c.Description + "\n\n")
 	b.WriteString(tuiCodeStyle.Render(" "+inputLabel(m.mode)) + "\n")
@@ -570,10 +641,6 @@ func (m tuiModel) challengeContent() string {
 		b.WriteString(tuiHintStyle.Render(" 📖 Solution: "+c.Expected) + "\n")
 		b.WriteString(tuiHintStyle.Render("    "+c.Explanation) + "\n\n")
 	}
-	if m.manResult != "" {
-		b.WriteString("\n" + m.manResult + "\n")
-	}
-
 	return b.String()
 }
 
@@ -648,33 +715,8 @@ func (m tuiModel) viewManual() string {
 		body.WriteString(left + divider + right + "\n")
 	}
 
-	statusLine := tuiDimStyle.Render("  ↑/↓ topic   tab mode   type to filter   ctrl+u/d pgup/dn scroll   esc back")
+	statusLine := tuiDimStyle.Render("  j/k topic   tab mode   type to filter   ↑/↓ scroll   esc back")
 	return tuiHeaderStyle.Render(header.String()) + "\n" + body.String() + statusLine
-}
-
-// ── Manual helpers ────────────────────────────────────────────────────────────
-
-func manTopicsStr(mode string) string {
-	topics := manual.ListTopics(mode)
-	var b strings.Builder
-	b.WriteString(tuiTitleStyle.Render(" Manual topics for "+mode) + "\n")
-	for _, t := range topics {
-		b.WriteString("   • " + t + "\n")
-	}
-	return b.String()
-}
-
-func manSearchStr(mode, keyword string) string {
-	results := manual.Search(mode, keyword)
-	if len(results) == 0 {
-		return tuiHintStyle.Render(fmt.Sprintf(" No manual entry found for %q. Type 'man' to list all topics.", keyword))
-	}
-	var b strings.Builder
-	for _, s := range results {
-		b.WriteString(tuiTitleStyle.Render(" ━━━ "+s.Title+" ━━━") + "\n")
-		b.WriteString(tuiCodeStyle.Render(s.Content) + "\n\n")
-	}
-	return b.String()
 }
 
 // ── Entry point ───────────────────────────────────────────────────────────────

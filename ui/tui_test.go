@@ -44,56 +44,54 @@ func TestModeSelect_CursorBounded(t *testing.T) {
 	}
 }
 
-func TestModeSelect_EnterTransitionsToChallenge(t *testing.T) {
+func TestModeSelect_EnterTransitionsToDifficulty(t *testing.T) {
 	m := newModel(newTestScoreboard())
-	// cursor 0 = "jq"; jq must be on PATH for this test
+	// cursor 0 = "awk"; awk must be on PATH for this test
 	m2, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	m3 := m2.(tuiModel)
 	if m3.modeErr != "" {
-		t.Skipf("jq not available: %s", m3.modeErr)
+		t.Skipf("awk not available: %s", m3.modeErr)
 	}
-	if m3.screen != screenChallenge {
-		t.Fatalf("expected screenChallenge, got %v", m3.screen)
+	if m3.screen != screenDifficulty {
+		t.Fatalf("expected screenDifficulty, got %v", m3.screen)
 	}
-	if m3.mode != "jq" {
-		t.Fatalf("expected mode jq, got %s", m3.mode)
+	if m3.mode != "awk" {
+		t.Fatalf("expected mode awk, got %s", m3.mode)
 	}
 }
 
-func TestChallenge_HintCommand(t *testing.T) {
+func TestChallenge_HintShortcut(t *testing.T) {
 	m := newModel(newTestScoreboard())
 	m.screen = screenChallenge
 	m.mode = "jq"
 	m.challengeList = challenges.ByMode("jq")
 	m.currentIdx = 0
-	m.input.SetValue("hint")
 
-	m2, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m2, _ := m.Update(tea.KeyMsg{Type: tea.KeyCtrlR})
 	m3 := m2.(tuiModel)
 	if !m3.showHint {
-		t.Fatal("expected showHint to be true after 'hint' command")
+		t.Fatal("expected showHint to be true after ctrl+r")
 	}
 	if m3.input.Value() != "" {
-		t.Fatal("expected input to be cleared after command")
+		t.Fatal("expected input to be cleared after ctrl+r")
 	}
 }
 
-func TestChallenge_SkipAdvancesIndex(t *testing.T) {
+func TestChallenge_SkipShortcut(t *testing.T) {
 	m := newModel(newTestScoreboard())
 	m.screen = screenChallenge
 	m.mode = "jq"
 	m.challengeList = challenges.ByMode("jq")
 	m.currentIdx = 0
-	m.input.SetValue("skip")
 
-	m2, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m2, _ := m.Update(tea.KeyMsg{Type: tea.KeyCtrlN})
 	m3 := m2.(tuiModel)
 	if m3.currentIdx != 1 {
-		t.Fatalf("expected currentIdx 1 after skip, got %d", m3.currentIdx)
+		t.Fatalf("expected currentIdx 1 after ctrl+n, got %d", m3.currentIdx)
 	}
 }
 
-func TestHandleResult_CorrectAdvances(t *testing.T) {
+func TestHandleResult_CorrectSetsAwaitingConfirm(t *testing.T) {
 	m := newModel(newTestScoreboard())
 	m.screen = screenChallenge
 	m.mode = "jq"
@@ -102,8 +100,68 @@ func TestHandleResult_CorrectAdvances(t *testing.T) {
 
 	m2, _ := m.Update(runResultMsg{match: true})
 	m3 := m2.(tuiModel)
+	if !m3.awaitingConfirm {
+		t.Fatal("expected awaitingConfirm to be true after correct answer")
+	}
+	if m3.currentIdx != 0 {
+		t.Fatalf("expected currentIdx to stay at 0 while awaiting confirm, got %d", m3.currentIdx)
+	}
+	if m3.feedback != "correct" {
+		t.Fatalf("expected feedback 'correct', got %q", m3.feedback)
+	}
+}
+
+func TestConfirmToAdvance_EnterAdvances(t *testing.T) {
+	m := newModel(newTestScoreboard())
+	m.screen = screenChallenge
+	m.mode = "jq"
+	m.challengeList = challenges.ByMode("jq")
+	m.currentIdx = 0
+	m.awaitingConfirm = true
+
+	m2, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m3 := m2.(tuiModel)
+	if m3.awaitingConfirm {
+		t.Fatal("expected awaitingConfirm to be cleared after enter")
+	}
 	if m3.currentIdx != 1 {
-		t.Fatalf("expected currentIdx 1 after correct answer, got %d", m3.currentIdx)
+		t.Fatalf("expected currentIdx 1 after confirming, got %d", m3.currentIdx)
+	}
+}
+
+func TestConfirmToAdvance_CtrlNAdvances(t *testing.T) {
+	m := newModel(newTestScoreboard())
+	m.screen = screenChallenge
+	m.mode = "jq"
+	m.challengeList = challenges.ByMode("jq")
+	m.currentIdx = 0
+	m.awaitingConfirm = true
+
+	m2, _ := m.Update(tea.KeyMsg{Type: tea.KeyCtrlN})
+	m3 := m2.(tuiModel)
+	if m3.awaitingConfirm {
+		t.Fatal("expected awaitingConfirm to be cleared after ctrl+n")
+	}
+	if m3.currentIdx != 1 {
+		t.Fatalf("expected currentIdx 1 after ctrl+n confirm, got %d", m3.currentIdx)
+	}
+}
+
+func TestConfirmToAdvance_OtherKeyIgnored(t *testing.T) {
+	m := newModel(newTestScoreboard())
+	m.screen = screenChallenge
+	m.mode = "jq"
+	m.challengeList = challenges.ByMode("jq")
+	m.currentIdx = 0
+	m.awaitingConfirm = true
+
+	m2, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("x")})
+	m3 := m2.(tuiModel)
+	if !m3.awaitingConfirm {
+		t.Fatal("expected awaitingConfirm to remain true after unrelated key")
+	}
+	if m3.currentIdx != 0 {
+		t.Fatalf("expected currentIdx to stay at 0, got %d", m3.currentIdx)
 	}
 }
 
@@ -130,11 +188,11 @@ func TestHandleResult_WrongSetsFeedback(t *testing.T) {
 
 func TestManual_OpenFromModeSelect(t *testing.T) {
 	m := newModel(newTestScoreboard())
-	// press 'm' from mode-select screen
-	m2, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("m")})
+	// press ctrl+o from mode-select screen
+	m2, _ := m.Update(tea.KeyMsg{Type: tea.KeyCtrlO})
 	m3 := m2.(tuiModel)
 	if m3.screen != screenManual {
-		t.Fatalf("expected screenManual after pressing m, got %v", m3.screen)
+		t.Fatalf("expected screenManual after ctrl+o, got %v", m3.screen)
 	}
 	if m3.prevScreen != screenMode {
 		t.Fatalf("expected prevScreen to be screenMode, got %v", m3.prevScreen)
@@ -153,15 +211,15 @@ func TestManual_CloseReturnsToOriginal(t *testing.T) {
 	}
 }
 
-func TestManual_CloseWithM(t *testing.T) {
+func TestManual_CloseWithEsc(t *testing.T) {
 	m := newModel(newTestScoreboard())
 	m.screen = screenManual
 	m.prevScreen = screenMode
 
-	m2, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("m")})
+	m2, _ := m.Update(tea.KeyMsg{Type: tea.KeyEsc})
 	m3 := m2.(tuiModel)
 	if m3.screen != screenMode {
-		t.Fatalf("expected screenMode after m, got %v", m3.screen)
+		t.Fatalf("expected screenMode after esc, got %v", m3.screen)
 	}
 }
 
@@ -186,10 +244,10 @@ func TestManual_CursorBoundedAbove(t *testing.T) {
 	m.manTopics = manual.AllForMode("jq")
 	m.manCursor = 0
 
-	m2, _ := m.Update(tea.KeyMsg{Type: tea.KeyUp})
+	m2, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("k")})
 	m3 := m2.(tuiModel)
 	if m3.manCursor != 0 {
-		t.Fatalf("expected manCursor to stay at 0, got %d", m3.manCursor)
+		t.Fatalf("expected manCursor to stay at 0 after k at top, got %d", m3.manCursor)
 	}
 }
 
@@ -204,7 +262,7 @@ func TestManual_CursorBoundedBelow(t *testing.T) {
 	m2, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})
 	m3 := m2.(tuiModel)
 	if m3.manCursor != last {
-		t.Fatalf("expected manCursor to stay at %d, got %d", last, m3.manCursor)
+		t.Fatalf("expected manCursor to stay at %d after j at end, got %d", last, m3.manCursor)
 	}
 }
 
@@ -221,6 +279,94 @@ func TestManual_TabSwitchesMode(t *testing.T) {
 	}
 	if m3.manCursor != 0 {
 		t.Fatalf("expected manCursor to reset to 0 after mode switch, got %d", m3.manCursor)
+	}
+}
+
+func TestDifficultySelect_CursorDown(t *testing.T) {
+	m := newModel(newTestScoreboard())
+	m.screen = screenDifficulty
+	m.mode = "jq"
+	m2, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})
+	m3 := m2.(tuiModel)
+	if m3.diffCursor != 1 {
+		t.Fatalf("expected diffCursor 1 after j, got %d", m3.diffCursor)
+	}
+}
+
+func TestDifficultySelect_CursorBounded(t *testing.T) {
+	m := newModel(newTestScoreboard())
+	m.screen = screenDifficulty
+	m.mode = "jq"
+	m.diffCursor = 0
+	m2, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("k")})
+	m3 := m2.(tuiModel)
+	if m3.diffCursor != 0 {
+		t.Fatalf("expected diffCursor to stay at 0, got %d", m3.diffCursor)
+	}
+}
+
+func TestDifficultySelect_QGoesBackToMode(t *testing.T) {
+	m := newModel(newTestScoreboard())
+	m.screen = screenDifficulty
+	m.mode = "jq"
+	m2, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("q")})
+	m3 := m2.(tuiModel)
+	if m3.screen != screenMode {
+		t.Fatalf("expected screenMode after q, got %v", m3.screen)
+	}
+}
+
+func TestDifficultySelect_EscGoesBackToMode(t *testing.T) {
+	m := newModel(newTestScoreboard())
+	m.screen = screenDifficulty
+	m.mode = "jq"
+	m2, _ := m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	m3 := m2.(tuiModel)
+	if m3.screen != screenMode {
+		t.Fatalf("expected screenMode after esc, got %v", m3.screen)
+	}
+}
+
+func TestDifficultySelect_EnterTransitionsToChallenge(t *testing.T) {
+	m := newModel(newTestScoreboard())
+	m.screen = screenDifficulty
+	m.mode = "jq"
+	m.diffCursor = 0 // "easy"
+	m2, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m3 := m2.(tuiModel)
+	if m3.screen != screenChallenge {
+		t.Fatalf("expected screenChallenge after enter on difficulty, got %v", m3.screen)
+	}
+	if m3.difficulty != "easy" {
+		t.Fatalf("expected difficulty 'easy', got %q", m3.difficulty)
+	}
+	if len(m3.challengeList) == 0 {
+		t.Fatal("expected non-empty challenge list after difficulty selection")
+	}
+}
+
+func TestIncremental_SortOrder(t *testing.T) {
+	list := challenges.Incremental("jq")
+	if len(list) == 0 {
+		t.Fatal("expected non-empty incremental list")
+	}
+	// Verify easy comes before medium comes before hard
+	seenMedium := false
+	seenHard := false
+	for _, c := range list {
+		switch c.Difficulty {
+		case challenges.Easy:
+			if seenMedium || seenHard {
+				t.Fatal("easy challenge appeared after medium or hard in incremental order")
+			}
+		case challenges.Medium:
+			seenMedium = true
+			if seenHard {
+				t.Fatal("medium challenge appeared after hard in incremental order")
+			}
+		case challenges.Hard:
+			seenHard = true
+		}
 	}
 }
 
