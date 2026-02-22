@@ -111,6 +111,7 @@ It returns the input unchanged.
 	{
 		Title:    "Constructing Objects ({})",
 		Keywords: []string{"object construction", "{}", "build object"},
+		Mode:     "jq",
 		Content: `Use {} to construct objects. Keys can be identifiers or expressions.
 
   echo '{"first":"Jo","age":30}' | jq '{name: .first, age}'

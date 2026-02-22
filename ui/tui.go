@@ -439,14 +439,14 @@ func (m tuiModel) updateManual(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "esc":
 		m.screen = m.prevScreen
 		return m, nil
-	case "k":
+	case "k", "up":
 		if m.manCursor > 0 {
 			m.manCursor--
 			m.manVp.SetContent(m.manContent())
 			m.manVp.GotoTop()
 		}
 		return m, nil
-	case "j":
+	case "j", "down":
 		if m.manCursor < len(m.manTopics)-1 {
 			m.manCursor++
 			m.manVp.SetContent(m.manContent())
@@ -471,10 +471,10 @@ func (m tuiModel) updateManual(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.manVp.SetContent(m.manContent())
 		m.manVp.GotoTop()
 		return m, nil
-	case "up", "pgup", "ctrl+u":
+	case "pgup", "ctrl+u":
 		m.manVp.LineUp(m.manVp.Height / 2)
 		return m, nil
-	case "down", "pgdown", "ctrl+d":
+	case "pgdown", "ctrl+d":
 		m.manVp.LineDown(m.manVp.Height / 2)
 		return m, nil
 	}
@@ -622,6 +622,8 @@ func (m tuiModel) challengeContent() string {
 	switch {
 	case m.feedback == "correct":
 		b.WriteString(tuiCorrectStyle.Render(" ✅ Correct!") + "\n\n")
+		b.WriteString(tuiHintStyle.Render(" 📖 Solution: "+c.Expected) + "\n")
+		b.WriteString(tuiHintStyle.Render("    "+c.Explanation) + "\n\n")
 	case strings.HasPrefix(m.feedback, "error:"):
 		b.WriteString(tuiWrongStyle.Render(" ❌ Error: "+m.feedback[6:]) + "\n\n")
 	case strings.HasPrefix(m.feedback, "wrong:"):
@@ -715,7 +717,7 @@ func (m tuiModel) viewManual() string {
 		body.WriteString(left + divider + right + "\n")
 	}
 
-	statusLine := tuiDimStyle.Render("  j/k topic   tab mode   type to filter   ↑/↓ scroll   esc back")
+	statusLine := tuiDimStyle.Render("  ↑/↓ j/k topic   pgup/dn scroll   tab mode   type to filter   esc back")
 	return tuiHeaderStyle.Render(header.String()) + "\n" + body.String() + statusLine
 }
 
