@@ -30,6 +30,11 @@ func TestAllChallengesHaveRequiredFields(t *testing.T) {
 		if c.Difficulty != Easy && c.Difficulty != Medium && c.Difficulty != Hard {
 			t.Errorf("challenge %s has invalid Difficulty %q", c.ID, c.Difficulty)
 		}
+		switch c.Mode {
+		case "jq", "awk", "sed", "regex":
+		default:
+			t.Errorf("challenge %s has invalid Mode %q", c.ID, c.Mode)
+		}
 	}
 }
 

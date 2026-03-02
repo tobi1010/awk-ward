@@ -442,9 +442,9 @@ invalid 25:00 time
 alarm set for 23:59
 wake up 07:15
 bad time 99:99`,
-			Expected:    `([01][0-9]|2[0-3]):[0-5][0-9]`,
-			Hint:        "Hours 00-19 start with 0 or 1; hours 20-23 start with 2 followed by 0-3. Minutes are 00-59.",
-			Explanation: "([01][0-9]|2[0-3]) matches hours 00-23. :[0-5][0-9] matches minutes 00-59.",
+			Expected:    `(^|[^0-9])([01][0-9]|2[0-3]):[0-5][0-9]($|[^0-9])`,
+			Hint:        "Match a valid time, then add non-digit boundaries so it is not embedded inside a longer number.",
+			Explanation: "(^|[^0-9]) and ($|[^0-9]) keep the time from matching inside larger digit runs. The middle part still enforces hours 00-23 and minutes 00-59.",
 		},
 		{
 			ID:          "re-h8",
@@ -490,9 +490,9 @@ adapter FF:FF:FF:FF:FF:FF broadcast
 just text
 NIC 08:00:27:a3:b5:c7 active
 invalid 12:34:GG:HH:II:JJ`,
-			Expected:    `[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}`,
-			Hint:        "Match one hex pair, then repeat the colon-hex-pair pattern five more times using {5}.",
-			Explanation: "[0-9a-fA-F]{2} matches the first hex pair. (:[0-9a-fA-F]{2}){5} matches exactly five more colon-separated hex pairs.",
+			Expected:    `(^|[^0-9A-Za-z])[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}($|[^0-9A-Za-z])`,
+			Hint:        "Match the six colon-separated hex pairs, then require non-alphanumeric boundaries so it is not embedded inside a larger word.",
+			Explanation: "The MAC core is [0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}. The leading and trailing boundary checks require a non-alphanumeric character (or line edge), so the match is not embedded inside a larger token.",
 		},
 	}...)
 }

@@ -163,3 +163,23 @@ func TestMultipleHintCalls(t *testing.T) {
 		t.Errorf("expected hints=1, got %d", hints)
 	}
 }
+
+func TestSummaryFor(t *testing.T) {
+	sb := newTestBoard(t)
+	sb.Record("jq-e1", true)
+	sb.RecordHint("jq-e1")
+	sb.Record("awk-e1", true)
+	sb.Record("sed-e1", false)
+	sb.RecordHint("sed-e1")
+
+	total, solved, hints := sb.SummaryFor([]string{"jq-e1", "sed-e1", "missing"})
+	if total != 3 {
+		t.Fatalf("expected total=3, got %d", total)
+	}
+	if solved != 1 {
+		t.Fatalf("expected solved=1, got %d", solved)
+	}
+	if hints != 2 {
+		t.Fatalf("expected hints=2, got %d", hints)
+	}
+}

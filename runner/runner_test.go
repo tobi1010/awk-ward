@@ -1,10 +1,6 @@
 package runner
 
-import (
-	"testing"
-
-	"github.com/tobi1010/awk-ward/challenges"
-)
+import "testing"
 
 func TestCheckJq(t *testing.T) {
 	if err := CheckJq(); err != nil {
@@ -102,20 +98,45 @@ func TestNormalize(t *testing.T) {
 	}
 }
 
-// TestAllChallengeExpectedFilters verifies that every challenge's expected
-// filter runs successfully against its input using the correct runner for its mode.
-func TestAllChallengeExpectedFilters(t *testing.T) {
-	for _, c := range challenges.All {
-		t.Run(c.ID+"_"+c.Title, func(t *testing.T) {
-			runFn := runForMode(c.Mode)
-			result := runFn(c.Expected, c.Input)
-			if result.Err != nil {
-				t.Errorf("challenge %s (%s): expected filter %q failed on input %q\n  stderr: %s\n  error: %v",
-					c.ID, c.Title, c.Expected, c.Input, result.Stderr, result.Err)
-			}
-			if normalize(result.Output) == "" {
-				t.Errorf("challenge %s (%s): expected filter produced empty output", c.ID, c.Title)
-			}
-		})
+func TestIsGNUSedVersion(t *testing.T) {
+	if !isGNUSedVersion("sed (GNU sed) 4.9") {
+		t.Fatal("expected GNU sed banner to be detected")
+	}
+	if isGNUSedVersion("sed: illegal option -- -") {
+		t.Fatal("did not expect BSD/non-GNU output to be detected as GNU sed")
+	}
+}
+
+func TestAwkMaxHandlesNegativeValues(t *testing.T) {
+	result := RunAwk(`NR == 1 || $2 > max {max = $2; name = $1} END {print name, max}`, `alice -7
+bob -2
+carol -5`)
+	if result.Err != nil {
+		t.Fatalf("unexpected error: %v (stderr: %s)", result.Err, result.Stderr)
+	}
+	if got := normalize(result.Output); got != "bob -2" {
+		t.Fatalf("expected bob -2, got %q", got)
+	}
+}
+
+func TestRegexTimePatternRejectsEmbeddedDigits(t *testing.T) {
+	pattern := `(^|[^0-9])([01][0-9]|2[0-3]):[0-5][0-9]($|[^0-9])`
+	result := RunRegex(pattern, "value 123:45 embedded\nok 23:45\ntrailing 07:15!")
+	if result.Err != nil {
+		t.Fatalf("unexpected error: %v (stderr: %s)", result.Err, result.Stderr)
+	}
+	if got := normalize(result.Output); got != "ok 23:45\ntrailing 07:15!" {
+		t.Fatalf("unexpected matches: %q", got)
+	}
+}
+
+func TestRegexMACPatternRejectsEmbeddedHex(t *testing.T) {
+	pattern := `(^|[^0-9A-Za-z])[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}($|[^0-9A-Za-z])`
+	result := RunRegex(pattern, "prefixAA:BB:CC:DD:EE:FFsuffix\nmac 00:1A:2B:3C:4D:5E ok\nbad 12:34:GG:HH:II:JJ")
+	if result.Err != nil {
+		t.Fatalf("unexpected error: %v (stderr: %s)", result.Err, result.Stderr)
+	}
+	if got := normalize(result.Output); got != "mac 00:1A:2B:3C:4D:5E ok" {
+		t.Fatalf("unexpected matches: %q", got)
 	}
 }

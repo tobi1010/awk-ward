@@ -17,13 +17,32 @@ import (
 )
 
 var (
-	bold    = color.New(color.Bold)
-	green   = color.New(color.FgGreen, color.Bold)
-	red     = color.New(color.FgRed, color.Bold)
-	yellow  = color.New(color.FgYellow)
-	cyan    = color.New(color.FgCyan)
-	dimmed  = color.New(color.Faint)
+	bold   = color.New(color.Bold)
+	green  = color.New(color.FgGreen, color.Bold)
+	red    = color.New(color.FgRed, color.Bold)
+	yellow = color.New(color.FgYellow)
+	cyan   = color.New(color.FgCyan)
+	dimmed = color.New(color.Faint)
 )
+
+func challengeIDs(challengeList []challenges.Challenge) []string {
+	ids := make([]string, 0, len(challengeList))
+	for _, c := range challengeList {
+		ids = append(ids, c.ID)
+	}
+	return ids
+}
+
+func runnerErrText(res runner.Result) string {
+	msg := strings.TrimSpace(res.Stderr)
+	if msg != "" {
+		return msg
+	}
+	if res.Err != nil {
+		return res.Err.Error()
+	}
+	return "unknown error"
+}
 
 // promptForMode returns the interactive prompt string for the given mode.
 func promptForMode(mode string) string {
@@ -60,7 +79,11 @@ func RunInteractive(mode string, challengeList []challenges.Challenge, sb *score
 		}
 	}
 
-	rl, err := readline.New(promptForMode(mode))
+	home, _ := os.UserHomeDir()
+	rl, err := readline.NewEx(&readline.Config{
+		Prompt:      promptForMode(mode),
+		HistoryFile: home + "/.awk-ward/history",
+	})
 	if err != nil {
 		fmt.Printf("Error initializing readline: %v\n", err)
 		return
@@ -146,6 +169,11 @@ func runChallenge(mode string, rl *readline.Instance, c challenges.Challenge, sb
 		}
 
 		match, userRes, expectedRes := runner.Compare(mode, input, c.Expected, c.Input)
+		if expectedRes.Err != nil {
+			red.Println("⚠ Challenge error.")
+			red.Printf("   Built-in solution failed: %s\n", runnerErrText(expectedRes))
+			continue
+		}
 		sb.Record(c.ID, match)
 
 		if match {
@@ -171,7 +199,7 @@ func runChallenge(mode string, rl *readline.Instance, c challenges.Challenge, sb
 
 // printSummary displays the final score summary.
 func printSummary(mode string, challengeList []challenges.Challenge, sb *score.ScoreBoard) {
-	total, solved, hints := sb.Summary()
+	total, solved, hints := sb.SummaryFor(challengeIDs(challengeList))
 	fmt.Println()
 	bold.Println("━━━ Session Summary ━━━")
 	fmt.Printf("  Solved: %d/%d\n", solved, total)
@@ -271,7 +299,6 @@ func PrintList(challengeList []challenges.Challenge, sb *score.ScoreBoard) {
 		fmt.Printf("  %s%-4s %s\n", status, c.ID, c.Title)
 	}
 	fmt.Println()
-	total, solved, _ := sb.Summary()
-	fmt.Printf("Progress: %d/%d solved\n", solved, len(challengeList))
-	_ = total
+	total, solved, _ := sb.SummaryFor(challengeIDs(challengeList))
+	fmt.Printf("Progress: %d/%d solved\n", solved, total)
 }

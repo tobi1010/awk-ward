@@ -282,11 +282,11 @@ func (m tuiModel) updateDifficultySelect(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.difficulty = difficultyOptions[m.diffCursor].key
 		switch m.difficulty {
 		case "all":
-			m.challengeList = challenges.ByMode(m.mode)
+			m.challengeList = challenges.AvailableByMode(m.mode)
 		case "incremental":
-			m.challengeList = challenges.Incremental(m.mode)
+			m.challengeList = challenges.AvailableIncremental(m.mode)
 		default:
-			m.challengeList = challenges.Filter(m.mode, challenges.Difficulty(m.difficulty))
+			m.challengeList = challenges.AvailableFilter(m.mode, challenges.Difficulty(m.difficulty))
 		}
 
 		// resume from first unsolved challenge
@@ -302,7 +302,7 @@ func (m tuiModel) updateDifficultySelect(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 
-		m.input.Prompt = promptForMode(m.mode) + " "
+		m.input.Prompt = promptForMode(m.mode)
 		m.input.SetValue("")
 		m.feedback = ""
 		m.showHint = false
@@ -386,6 +386,12 @@ func (m tuiModel) updateChallenge(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 func (m tuiModel) handleResult(msg runResultMsg) (tea.Model, tea.Cmd) {
 	c := m.challengeList[m.currentIdx]
+	if msg.expectedRes.Err != nil {
+		m.feedback = "challenge-error:" + runnerErrText(msg.expectedRes)
+		m.vp.SetContent(m.challengeContent())
+		return m, nil
+	}
+
 	m.sb.Record(c.ID, msg.match)
 	_ = m.sb.Save()
 
@@ -624,6 +630,8 @@ func (m tuiModel) challengeContent() string {
 		b.WriteString(tuiCorrectStyle.Render(" ✅ Correct!") + "\n\n")
 		b.WriteString(tuiHintStyle.Render(" 📖 Solution: "+c.Expected) + "\n")
 		b.WriteString(tuiHintStyle.Render("    "+c.Explanation) + "\n\n")
+	case strings.HasPrefix(m.feedback, "challenge-error:"):
+		b.WriteString(tuiWrongStyle.Render(" ⚠ Challenge error: "+m.feedback[16:]) + "\n\n")
 	case strings.HasPrefix(m.feedback, "error:"):
 		b.WriteString(tuiWrongStyle.Render(" ❌ Error: "+m.feedback[6:]) + "\n\n")
 	case strings.HasPrefix(m.feedback, "wrong:"):
@@ -647,8 +655,7 @@ func (m tuiModel) challengeContent() string {
 }
 
 func (m tuiModel) viewSummary() string {
-	_, solved, hints := m.sb.Summary()
-	total := len(m.challengeList)
+	total, solved, hints := m.sb.SummaryFor(challengeIDs(m.challengeList))
 	var b strings.Builder
 	b.WriteString("\n\n")
 	b.WriteString(tuiTitleStyle.Render("  Session Summary") + "\n\n")

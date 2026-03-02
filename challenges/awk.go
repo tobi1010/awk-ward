@@ -204,9 +204,9 @@ Bob 94
 Carol 76
 Dave 91
 Eve 88`,
-			Expected:    `$2 > max {max = $2; name = $1} END {print name, max}`,
-			Hint:        "Track the maximum value and the corresponding name as you process each line.",
-			Explanation: "Each time $2 exceeds the current max, update both max and name. The END block prints the winner.",
+			Expected:    `NR == 1 || $2 > max {max = $2; name = $1} END {print name, max}`,
+			Hint:        "Initialize from the first row, then update when a later value is larger.",
+			Explanation: "NR == 1 seeds max and name from the first row so the logic still works when all values are negative. Later rows replace them only when $2 is larger.",
 		},
 		{
 			ID:          "awk-h3",
@@ -224,14 +224,14 @@ c 3`,
 		{
 			ID:          "awk-h4",
 			Title:       "Word frequency count",
-			Description: "Count how many times each word appears and print word-count pairs sorted by word.",
+			Description: "Count how many times each word appears and print each word-count pair (output order may vary).",
 			Difficulty:  Hard,
 			Mode:        "awk",
 			Input: `the cat sat on the mat
 the dog sat on the log`,
 			Expected:    `{for(i=1;i<=NF;i++) freq[$i]++} END {for(w in freq) print w, freq[w]}`,
-			Hint:        "Iterate over all fields to count words in an associative array, then print in an END block.",
-			Explanation: "The main block counts every word using freq[]. The END block iterates over the array to print each word and its count.",
+			Hint:        "Iterate over all fields to count words in an associative array, then print in an END block. awk map iteration order is unspecified.",
+			Explanation: "The main block counts every word using freq[]. The END block iterates over the array to print each word and its count. Because associative array order is unspecified, the output order may vary.",
 		},
 		{
 			ID:          "awk-h5",

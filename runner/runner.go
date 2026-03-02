@@ -11,6 +11,14 @@ import (
 
 const timeout = 2 * time.Second
 
+type SedFlavor string
+
+const (
+	SedFlavorGNU     SedFlavor = "gnu"
+	SedFlavorBSD     SedFlavor = "bsd"
+	SedFlavorUnknown SedFlavor = "unknown"
+)
+
 // Result holds the output of a command execution.
 type Result struct {
 	Output string
@@ -153,4 +161,24 @@ func normalize(s string) string {
 	s = strings.TrimSpace(s)
 	s = strings.ReplaceAll(s, "\r\n", "\n")
 	return s
+}
+
+func isGNUSedVersion(output string) bool {
+	return strings.Contains(strings.ToLower(output), "gnu sed")
+}
+
+// DetectSedFlavor returns the installed sed flavor. Non-GNU sed variants are
+// treated as BSD-style for challenge compatibility decisions.
+func DetectSedFlavor() SedFlavor {
+	if _, err := exec.LookPath("sed"); err != nil {
+		return SedFlavorUnknown
+	}
+	out, err := exec.Command("sed", "--version").CombinedOutput()
+	if err == nil && isGNUSedVersion(string(out)) {
+		return SedFlavorGNU
+	}
+	if err != nil {
+		return SedFlavorBSD
+	}
+	return SedFlavorUnknown
 }

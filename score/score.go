@@ -94,6 +94,25 @@ func (sb *ScoreBoard) Summary() (total, solved, hints int) {
 	return
 }
 
+// SummaryFor returns total, solved, and hint-used counts for a specific set of
+// challenge IDs.
+func (sb *ScoreBoard) SummaryFor(ids []string) (total, solved, hints int) {
+	for _, id := range ids {
+		total++
+		s, ok := sb.Challenges[id]
+		if !ok {
+			continue
+		}
+		if s.Solved {
+			solved++
+		}
+		if s.HintUsed {
+			hints++
+		}
+	}
+	return
+}
+
 // Reset clears all progress.
 func Reset() error {
 	p, err := scorePath()

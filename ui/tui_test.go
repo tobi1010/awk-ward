@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -183,6 +184,47 @@ func TestHandleResult_WrongSetsFeedback(t *testing.T) {
 	}
 	if m3.screen != screenChallenge {
 		t.Fatal("expected to stay on challenge screen after wrong answer")
+	}
+}
+
+func TestHandleResult_ChallengeErrorDoesNotRecordAttempt(t *testing.T) {
+	m := newModel(newTestScoreboard())
+	m.screen = screenChallenge
+	m.mode = "jq"
+	m.challengeList = challenges.ByMode("jq")
+	m.currentIdx = 0
+
+	m2, _ := m.Update(runResultMsg{
+		match:       false,
+		userRes:     runner.Result{Output: "anything\n"},
+		expectedRes: runner.Result{Err: runner.CheckTool("missing-mode")},
+	})
+	m3 := m2.(tuiModel)
+	if !strings.HasPrefix(m3.feedback, "challenge-error:") {
+		t.Fatalf("expected challenge-error feedback, got %q", m3.feedback)
+	}
+	if _, ok := m3.sb.Challenges[m3.challengeList[0].ID]; ok {
+		t.Fatal("expected no attempt to be recorded for a built-in challenge failure")
+	}
+}
+
+func TestViewSummary_UsesSelectedChallengeScope(t *testing.T) {
+	sb := newTestScoreboard()
+	sb.Record("e1", true)
+	sb.RecordHint("e1")
+	sb.Record("awk-e1", true)
+	sb.RecordHint("awk-e1")
+
+	m := newModel(sb)
+	m.mode = "jq"
+	m.challengeList = []challenges.Challenge{{ID: "e1", Mode: "jq"}}
+
+	view := m.viewSummary()
+	if !strings.Contains(view, "Solved:     1/1") {
+		t.Fatalf("expected scoped solved count, got %q", view)
+	}
+	if !strings.Contains(view, "Hints used: 1") {
+		t.Fatalf("expected scoped hint count, got %q", view)
 	}
 }
 

@@ -70,14 +70,14 @@ func main() {
 		os.Exit(1)
 	}
 
-	challengeList := challenges.ByMode(*mode)
+	challengeList := challenges.AvailableByMode(*mode)
 	if *level != "" {
 		d := challenges.Difficulty(*level)
 		if d != challenges.Easy && d != challenges.Medium && d != challenges.Hard {
 			fmt.Fprintf(os.Stderr, "Invalid level %q — use easy, medium, or hard\n", *level)
 			os.Exit(1)
 		}
-		challengeList = challenges.Filter(*mode, d)
+		challengeList = challenges.AvailableFilter(*mode, d)
 	}
 
 	if *list {
